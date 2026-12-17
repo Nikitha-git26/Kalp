@@ -21,7 +21,8 @@ This folder is the Kalp online store. It's built with Next.js and Tailwind CSS, 
 
 **For you (`/admin`)**
 - See orders, mark them shipped with a tracking number (the customer gets an email), and mark them delivered or cancelled
-- Add, edit, hide or delete products, photos and prices
+- Add, edit, delete or save products as drafts, with photos from your phone (compressed automatically), prices and stock
+- Stock goes down when orders are paid, sold-out items show "Out of stock", and you get an email when stock is low
 - Create and edit gift boxes. The page suggests a price about 10% below the items bought separately.
 - Add or remove the PIN codes where fresh flowers can be delivered
 
@@ -41,6 +42,7 @@ Do these once. Keep a notepad open: you'll copy several keys into a file in Part
    - Name: `kalp`. Choose a strong database password and save it somewhere safe.
    - Region: **South Asia (Mumbai)**.
 2. When the project is ready, open **SQL Editor → New query**. Open the file [supabase/schema.sql](supabase/schema.sql) from this project, copy everything, paste it in, and press **Run**. You should see "Success". This creates your tables, photo storage and sample products.
+   Then do the same with [supabase/002_stock.sql](supabase/002_stock.sql) (**New query**, paste, **Run**). This adds stock tracking. Already ran `schema.sql` earlier? Just run `002_stock.sql`. Both files are safe to run again.
 3. Open **Project Settings → API Keys** and copy:
    - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
    - **Publishable key** → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (older dashboards call this the `anon` key)
@@ -136,7 +138,14 @@ Go to `/admin` and log in with the email and password from Part 1.
 
 - **Orders**: new paid orders appear under **To pack**. Open one to see the items, the note, the buyer, and the recipient's address. When you send it, enter the courier and tracking number and press **Mark as shipped** (the customer is emailed). Later, press **Mark delivered**. **Unpaid / abandoned** lists checkouts where payment was never completed. You can ignore those.
 - **Cancelling**: "Cancel order" only changes the status. Refund the money yourself in Razorpay → **Transactions → Payments → Refund**.
-- **Products**: replace the sample products with your real ones. Upload photos (the first photo is the cover), set the price and description, and choose the type. Untick **Show in shop** to hide something without deleting it. Tick **Fresh flowers** for products that may only go to your PIN codes.
+- **Products** (works well on your phone):
+  - **+ Add product**: add photos, name, category, price, stock quantity and description, then tap **Publish** (shows in the shop) or **Save draft** (hidden until you're ready). A published product can be hidden again with **Unpublish**.
+  - **Photos**: **Choose from gallery** or **Take a photo**. Photos are shrunk automatically before uploading. The ★ **Main photo** is shown first. Tap **Make main** on another photo to swap, use ← → to change the order, and **Remove** to delete one. Remember to tap **Save** afterwards.
+  - **Stock**: each sale lowers the stock by itself. At 0 the product shows **Out of stock** (still visible, but it can't be added to the bag). Leave stock empty for things you make to order, like letters. You get a "Low stock" email when something drops to 2 or below.
+  - **Quick changes from the list**: use − / + to correct the stock, and the **In stock / Out of stock** switch to mark something out of stock by hand (for example while you restock), whatever the number says.
+  - **Filters** at the top: Published, Drafts, Low stock and Out of stock.
+  - **Fresh flowers**: for bouquets, tick "deliver only to my PIN codes".
+- **How stock is protected at checkout**: when a shopper taps **Pay**, their pieces are held for 20 minutes. If they pay, the stock stays taken. If they don't, it goes back automatically. So two people can never buy the last piece. If you cancel a paid order, its pieces go back into stock.
 - **Gift boxes**: tick the products inside, then press **Use suggested** for a price about 10% below the items' total, or type your own.
 - **PIN codes**: `560` covers every Bengaluru PIN starting with 560. Add single PINs like `562149` (Bagaluru) for nearby areas.
 
@@ -149,6 +158,7 @@ Changes show on the shop right away.
 - Next.js 16 (App Router, Cache Components), React 19, Tailwind CSS 4, TypeScript
 - `lib/catalog.ts`: cached shop data (`"use cache"`, tag `catalog`), refreshed by admin server actions with `updateTag`
 - `lib/orders.ts`: server-side pricing, order creation and payment confirmation (signature check, plus fetching the payment from Razorpay to compare order ID, amount and capture status)
+- Stock (`supabase/002_stock.sql`): `reserve_order_stock` holds stock atomically (row locks) when checkout starts, `release_expired_reservations` returns holds older than 20 minutes, `commit_order_stock` keeps the hold on payment (or takes stock if the hold expired, flagging oversells), and `release_order_stock` restocks cancelled orders. These functions are callable only with the secret key.
 - `app/api/checkout`, `app/api/checkout/verify`, `app/api/razorpay/webhook`: payment endpoints
 - `app/admin`: admin UI. `proxy.ts` refreshes the Supabase session. Access is limited to `ADMIN_EMAIL`.
 - Row level security: the public key can only read active products, combos and PIN codes. Orders and all writes use the secret key on the server.

@@ -70,7 +70,11 @@ const productSchema = z.object({
     }
   }),
   local_delivery_only: z.literal("on").optional(),
-  is_active: z.literal("on").optional(),
+  sold_out: z.literal("on").optional(),
+  // Empty = not counted (made to order).
+  stock: z.union([z.literal(""), z.coerce.number().int("Stock must be a whole number").min(0, "Stock can't be negative")]),
+  stock_original: z.string(),
+  intent: z.enum(["draft", "publish"]),
   sort_order: z.coerce.number().int().default(0),
 });
 
@@ -80,7 +84,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   if (!parsed.success) return { error: firstIssue(parsed.error) };
   const { id, ...v } = parsed.data;
 
-  const row = {
+  const row: Record<string, unknown> = {
     name: v.name,
     slug: slugify(v.slug || v.name),
     category: v.category,
@@ -88,9 +92,12 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     description: v.description,
     images: v.images,
     local_delivery_only: v.local_delivery_only === "on",
-    is_active: v.is_active === "on",
+    sold_out: v.sold_out === "on",
+    is_active: v.intent === "publish",
     sort_order: v.sort_order,
   };
+  // Only write stock if it was changed in the form, so a sale made while editing isn't overwritten.
+  if (!id || String(v.stock) !== v.stock_original) row.stock = v.stock === "" ? null : v.stock;
   const db = secretClient();
   const { error } = id ? await db.from("products").update(row).eq("id", id) : await db.from("products").insert(row);
   if (error) return { error: duplicateSlug(error.code) ?? error.message };
@@ -103,11 +110,28 @@ export async function deleteProduct(id: string): Promise<FormState> {
   await requireAdmin();
   const { error } = await secretClient().from("products").delete().eq("id", id);
   if (error?.code === "23503") {
-    return { error: "This product is part of a gift box. Remove it from the gift box first, or untick “Show in shop” to hide it." };
+    return { error: "This product is part of a gift box. Remove it from the gift box first, or save it as a draft to hide it." };
   }
   if (error) return { error: error.message };
   updateTag(CATALOG_TAG);
   redirect("/admin/products");
+}
+
+/** The quick "In stock / Out of stock" switch. */
+export async function setSoldOut(id: string, soldOut: boolean) {
+  await requireAdmin();
+  const { error } = await secretClient().from("products").update({ sold_out: soldOut }).eq("id", id);
+  if (error) throw error;
+  updateTag(CATALOG_TAG);
+}
+
+/** The quick − / + stock buttons. */
+export async function adjustStock(id: string, delta: number) {
+  await requireAdmin();
+  if (!Number.isInteger(delta) || Math.abs(delta) > 1000) throw new Error("Invalid stock change");
+  const { error } = await secretClient().rpc("adjust_product_stock", { p_product_id: id, p_delta: delta });
+  if (error) throw error;
+  updateTag(CATALOG_TAG);
 }
 
 // ---------------------------------------------------------------------------
@@ -234,7 +258,15 @@ export async function markShipped(_prev: FormState, formData: FormData): Promise
 export async function setOrderStatus(id: string, status: "delivered" | "cancelled" | "paid") {
   await requireAdmin();
   // "paid" here only undoes a mistaken "shipped"/"delivered"/"cancelled" on an order that was really paid.
-  const { error } = await secretClient().from("orders").update({ status }).eq("id", id).not("paid_at", "is", null);
+  const db = secretClient();
+  const { error } = await db.from("orders").update({ status }).eq("id", id).not("paid_at", "is", null);
   if (error) throw error;
+
+  // A cancelled order's pieces go back into stock; un-cancelling takes them again.
+  if (status === "cancelled" || status === "paid") {
+    const stock = await db.rpc(status === "cancelled" ? "release_order_stock" : "commit_order_stock", { p_order_id: id });
+    if (stock.error) throw stock.error;
+    updateTag(CATALOG_TAG);
+  }
   refresh();
 }
