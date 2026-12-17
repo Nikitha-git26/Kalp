@@ -42,7 +42,7 @@ export default function PrivacyPolicyPage() {
         <li>Courier partners, to deliver your order (name, phone number and address).</li>
         <li>Supabase, which securely stores our product and order database.</li>
         <li>Resend, which sends our order emails.</li>
-        <li>Netlify, which hosts this website.</li>
+        <li>Vercel, which hosts this website.</li>
       </ul>
       <p>We may also share information if required by law.</p>
 
