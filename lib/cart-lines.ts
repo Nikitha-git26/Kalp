@@ -27,6 +27,14 @@ export const comboLine = (c: Combo): Omit<CartLine, "quantity"> => ({
   hasLetter: c.items.some((p) => p.category === "letters"),
 });
 
-export const comboImage = (c: Combo) => c.image ?? c.items.find((p) => p.images[0])?.images[0] ?? null;
+/** Current version of every item, keyed like bag lines, so the bag always shows today's prices. */
+export function liveLines(products: Product[], combos: Combo[]) {
+  const live: Record<string, Omit<CartLine, "quantity">> = {};
+  for (const p of products) live[`product:${p.id}`] = productLine(p);
+  for (const c of combos) live[`combo:${c.id}`] = comboLine(c);
+  return live;
+}
+
+export const comboImage =(c: Combo) => c.image ?? c.items.find((p) => p.images[0])?.images[0] ?? null;
 
 export const comboItemsTotal = (c: Combo) => c.items.reduce((sum, p) => sum + p.price, 0);

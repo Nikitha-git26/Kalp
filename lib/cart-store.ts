@@ -109,5 +109,12 @@ export function useCart() {
   return useSyncExternalStore(subscribe, getSnapshot, () => EMPTY);
 }
 
-export const cartCount = (s: CartState) => s.lines.reduce((n, l) => n + l.quantity, 0);
+const noop = () => () => {};
+
+/** False while the page is still showing the server-rendered (empty) bag. */
+export function useHydrated() {
+  return useSyncExternalStore(noop, () => true, () => false);
+}
+
+export const cartCount =(s: CartState) => s.lines.reduce((n, l) => n + l.quantity, 0);
 export const cartSubtotal = (s: CartState) => s.lines.reduce((n, l) => n + l.price * l.quantity, 0);
