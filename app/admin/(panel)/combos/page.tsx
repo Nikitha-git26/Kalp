@@ -5,6 +5,9 @@ import { comboImage, comboItemsTotal } from "@/lib/cart-lines";
 import { formatINR } from "@/lib/pricing";
 import { getAdminCombos } from "./data";
 
+// Needs the login session on every visit, so navigations here wait for the server.
+export const instant = false;
+
 export default async function AdminCombosPage() {
   await requireAdmin();
   const { combos } = await getAdminCombos();

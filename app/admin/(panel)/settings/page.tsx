@@ -2,6 +2,9 @@ import { requireAdmin } from "@/lib/admin";
 import { currentSettings } from "@/lib/orders";
 import { PaymentSettingsForm } from "./PaymentSettingsForm";
 
+// Needs the login session on every visit, so navigations here wait for the server.
+export const instant = false;
+
 export default async function AdminPaymentSettingsPage() {
   await requireAdmin();
   const settings = await currentSettings();

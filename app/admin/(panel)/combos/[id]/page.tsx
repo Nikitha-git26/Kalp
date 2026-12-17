@@ -4,6 +4,9 @@ import { requireAdmin } from "@/lib/admin";
 import { ComboForm } from "../ComboForm";
 import { getAdminCombos } from "../data";
 
+// Needs the login session on every visit, so navigations here wait for the server.
+export const instant = false;
+
 export default async function EditComboPage({ params }: PageProps<"/admin/combos/[id]">) {
   await requireAdmin();
   const { id } = await params;

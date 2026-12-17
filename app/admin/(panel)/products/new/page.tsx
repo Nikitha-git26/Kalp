@@ -2,6 +2,9 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin";
 import { ProductForm } from "../ProductForm";
 
+// Needs the login session on every visit, so navigations here wait for the server.
+export const instant = false;
+
 export default async function NewProductPage() {
   await requireAdmin();
   return (

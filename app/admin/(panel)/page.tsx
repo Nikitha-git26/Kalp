@@ -15,6 +15,9 @@ const filters = [
   { id: "unpaid", label: "Unpaid / abandoned", statuses: ["awaiting_payment", "payment_failed"] },
 ] as const;
 
+// Needs the login session on every visit, so navigations here wait for the server.
+export const instant = false;
+
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin">) {
   await requireAdmin();
   const { status } = await searchParams;

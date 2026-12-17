@@ -5,6 +5,9 @@ import { secretClient } from "@/lib/supabase/clients";
 import type { Product } from "@/lib/types";
 import { ProductForm } from "../ProductForm";
 
+// Needs the login session on every visit, so navigations here wait for the server.
+export const instant = false;
+
 export default async function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
   await requireAdmin();
   const { id } = await params;

@@ -2,6 +2,9 @@ import { requireAdmin } from "@/lib/admin";
 import { secretClient } from "@/lib/supabase/clients";
 import { AddPincodeForm, RemovePincodeButton } from "./PincodeForms";
 
+// Needs the login session on every visit, so navigations here wait for the server.
+export const instant = false;
+
 export default async function AdminPincodesPage() {
   await requireAdmin();
   const { data, error } = await secretClient().from("delivery_pincodes").select("code, label").order("code");

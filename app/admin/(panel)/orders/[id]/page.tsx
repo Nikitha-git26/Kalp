@@ -8,6 +8,9 @@ import { orderCode, orderStatusLabel, paymentMethodLabel, type Order } from "@/l
 import { StatusBadge } from "../../StatusBadge";
 import { OrderStatusButtons, ShipForm, UpiCheckButtons } from "./OrderForms";
 
+// Needs the login session on every visit, so navigations here wait for the server.
+export const instant = false;
+
 export default async function AdminOrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   await requireAdmin();
   const { id } = await params;

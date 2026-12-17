@@ -14,6 +14,9 @@ const filters = [
   { id: "out", label: "Out of stock", match: (p: Product) => isOutOfStock(p) },
 ] as const;
 
+// Needs the login session on every visit, so navigations here wait for the server.
+export const instant = false;
+
 export default async function AdminProductsPage({ searchParams }: PageProps<"/admin/products">) {
   await requireAdmin();
   const { filter: filterId } = await searchParams;

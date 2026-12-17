@@ -32,7 +32,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" className={`${cormorant.variable} ${jost.variable} h-full antialiased`}>
+    <html
+      lang="en-IN"
+      className={`${cormorant.variable} ${jost.variable} h-full antialiased`}
+      // globals.css sets smooth scrolling; this tells Next.js to skip it during page changes.
+      data-scroll-behavior="smooth"
+    >
       <body className="flex min-h-full flex-col font-sans font-light">{children}</body>
     </html>
   );
