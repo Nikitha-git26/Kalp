@@ -25,8 +25,9 @@ export function secretClient() {
 
 /** Reads the logged-in admin's session from cookies. */
 export async function sessionClient() {
-  if (!url || !publishableKey) throw new Error("Supabase is not configured. Check .env.local.");
+  // Read cookies first so Next.js knows this always runs at request time.
   const cookieStore = await cookies();
+  if (!url || !publishableKey) throw new Error("Supabase is not configured. Check .env.local.");
   return createServerClient(url, publishableKey, {
     cookies: {
       getAll: () => cookieStore.getAll(),
