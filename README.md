@@ -1,2 +1,155 @@
 # Kalp
+
 Kalp is a minimalist jewellery and gifting brand for the moments that matter. Choose a delicate piece of jewellery, a handwritten letter, a bouquet of flowers, or all three together, and add your own note for someone you love. We pack every order with care and deliver across India.
+
+This folder is the Kalp online store. It's built with Next.js and Tailwind CSS, stores data in Supabase, takes payments through Razorpay, sends emails with Resend, and goes online through Vercel.
+
+---
+
+## What the site does
+
+**For shoppers**
+- Home page with gift boxes (combos), jewellery by type, gift add-ons and Instagram link
+- Shop page with filters: rings, earrings, necklaces, bracelets
+- Gift add-ons: handwritten letter (₹199), fresh bouquet (₹500, Bengaluru PIN codes only), dried bouquet (₹1,000, all India)
+- "Write a note for your loved one" (up to 300 characters) and "Write the letter for me" with an occasion, on product pages and in the bag
+- Checkout: buyer details, "This is a gift" with recipient details and address, optional delivery date
+- Shipping ₹99, free from ₹999
+- Payment by UPI and card through Razorpay. Every payment is checked with Razorpay on the server before an order is marked as paid.
+- Confirmation email to the customer, and a new-order email to you
+- About, Contact (WhatsApp and Instagram), Shipping, Returns & Refunds, Privacy and Terms pages
+
+**For you (`/admin`)**
+- See orders, mark them shipped with a tracking number (the customer gets an email), and mark them delivered or cancelled
+- Add, edit, hide or delete products, photos and prices
+- Create and edit gift boxes. The page suggests a price about 10% below the items bought separately.
+- Add or remove the PIN codes where fresh flowers can be delivered
+
+**Settings that live in code** (change them in [lib/config.ts](lib/config.ts)): contact details, shipping fee, free-shipping amount, occasions list.
+
+---
+
+## Part 1: Create your accounts
+
+Do these once. Keep a notepad open: you'll copy several keys into a file in Part 2.
+
+> ⚠️ Keys marked **SECRET** must never be shared, posted, or sent in chat. They only go in `.env.local` on your laptop and in Vercel's settings.
+
+### 1. Supabase (database, photos and admin login)
+
+1. Go to <https://supabase.com>, sign up with **kalpstudioo@gmail.com** and create a **New project**.
+   - Name: `kalp`. Choose a strong database password and save it somewhere safe.
+   - Region: **South Asia (Mumbai)**.
+2. When the project is ready, open **SQL Editor → New query**. Open the file [supabase/schema.sql](supabase/schema.sql) from this project, copy everything, paste it in, and press **Run**. You should see "Success". This creates your tables, photo storage and sample products.
+3. Open **Project Settings → API Keys** and copy:
+   - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
+   - **Publishable key** → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (older dashboards call this the `anon` key)
+   - **Secret key** → `SUPABASE_SECRET_KEY` (**SECRET**; older dashboards call this the `service_role` key)
+4. Create your admin login: **Authentication → Users → Add user → Create new user**. Enter `kalpstudioo@gmail.com` and a strong password, and tick **Auto Confirm User**.
+5. Stop strangers from signing up: **Authentication → Sign In / Providers** → turn **off** "Allow new users to sign up" → Save. (Even if someone did sign up, only `ADMIN_EMAIL` can open the admin pages.)
+
+### 2. Resend (order emails)
+
+1. Go to <https://resend.com> and sign up with **kalpstudioo@gmail.com**.
+2. Open **API Keys → Create API Key**, name it `kalp`, choose "Sending access", and copy it → `RESEND_API_KEY` (**SECRET**).
+
+> 📧 **Important:** until you own a domain (like `kalpstudioo.in`) and verify it in Resend, Resend will only deliver emails to **your own Resend email address**. So new-order emails to you will work, but **customer confirmation emails won't reach customers yet**.
+> When you buy a domain (about ₹800–1,000 a year): in Resend, open **Domains → Add domain**, add the DNS records it shows, then set `EMAIL_FROM` to something like `Kalp Studioo <orders@kalpstudioo.in>`. You can connect the same domain to Vercel so your site lives at that address too.
+
+### 3. Razorpay (payments)
+
+1. Go to <https://razorpay.com> and sign up as a business: **Individual / Sole proprietorship**, name **Nikitha**, Bengaluru.
+2. Start in **Test Mode** (toggle at the top of the dashboard). Open **Account & Settings → API Keys → Generate Test Key** and copy:
+   - **Key Id** → `RAZORPAY_KEY_ID`
+   - **Key Secret** → `RAZORPAY_KEY_SECRET` (**SECRET**; it is only shown once)
+3. The webhook is set up in Part 3, after the site is online.
+4. To go live, Razorpay needs KYC (PAN, bank account, address proof) and checks your website. Give them your site address and these pages:
+   - `/terms`, `/privacy-policy`, `/returns` (refunds and cancellations), `/shipping-policy`, `/contact`
+
+   After approval, switch to **Live Mode**, generate **Live** keys, and replace the test keys in Vercel (Part 3, step 7).
+
+### 4. GitHub and Vercel (putting the site online)
+
+1. Your code is on GitHub: <https://github.com/Nikitha-git26/Kalp>.
+2. Go to <https://vercel.com> and **Sign up with GitHub** using the same GitHub account.
+
+> 💡 Vercel's free **Hobby** plan is meant for personal, non-commercial projects. A shop that takes payments counts as commercial, so Vercel asks you to use the **Pro** plan (about $20 a month) once you start selling. You can build and test on Hobby first.
+
+---
+
+## Part 2: Run the site on your laptop
+
+You need **Node.js** (already installed on your laptop) and the project folder `C:\Users\nikitha lama\Projects\Kalp`.
+
+1. Open the project folder in **VS Code**, then open a terminal (**Terminal → New Terminal**).
+2. Install the building blocks (only the first time, and after updates):
+   ```
+   npm install
+   ```
+3. Make your private settings file: copy `.env.example` and name the copy `.env.local`:
+   ```
+   copy .env.example .env.local
+   ```
+   Open `.env.local` and paste in the keys from Part 1. Leave `NEXT_PUBLIC_SITE_URL=http://localhost:3000`.
+   `.env.local` is never uploaded to GitHub.
+4. Start the site:
+   ```
+   npm run dev
+   ```
+   Open <http://localhost:3000> in your browser. The admin page is <http://localhost:3000/admin>.
+   To stop the site, click in the terminal and press **Ctrl + C**.
+
+### Try a test payment
+
+With Razorpay **test** keys, no real money moves. At checkout:
+- **UPI:** enter `success@razorpay` to simulate a successful payment, or `failure@razorpay` for a failed one.
+- **Card:** use one of the test cards listed in Razorpay's docs ("Test card details"), any future expiry date, any CVV, and any OTP.
+
+After paying, you should see the thank-you page. The order then appears in `/admin`, and you'll get the new-order email.
+
+---
+
+## Part 3: Put the site online (Vercel)
+
+1. In Vercel, click **Add New… → Project**, find **Kalp** in your GitHub list, and click **Import**.
+2. Before deploying, open **Environment Variables** and add every line from your `.env.local`, one by one (name on the left, value on the right). For now, set `NEXT_PUBLIC_SITE_URL` to `https://kalp.vercel.app` (you'll correct it in step 4 if Vercel gives a different address).
+3. Click **Deploy** and wait for it to finish (2–3 minutes).
+4. Vercel shows your address, for example `https://kalp-xyz.vercel.app`. If it differs from what you entered, go to **Settings → Environment Variables**, fix `NEXT_PUBLIC_SITE_URL`, then **Deployments → ⋯ → Redeploy**.
+   - Tip: in **Settings → Domains** you can often change it to a nicer free name like `kalpstudioo.vercel.app`.
+5. **Set up the Razorpay webhook** (this confirms orders even if a customer closes the page right after paying):
+   - Razorpay → **Account & Settings → Webhooks → Add New Webhook**
+   - Webhook URL: `https://YOUR-SITE.vercel.app/api/razorpay/webhook`
+   - Secret: make up a long random password, and paste the same text into Vercel as `RAZORPAY_WEBHOOK_SECRET`
+   - Active events: tick **payment.captured** and **order.paid**
+   - Save, then **Redeploy** in Vercel so it picks up the new secret.
+   - Do this once in Test Mode and again in Live Mode, because each mode has its own webhooks.
+6. In Supabase → **Authentication → URL Configuration**, set **Site URL** to your Vercel address.
+7. Make a test order on the live site with test keys. When everything works, switch Vercel's Razorpay keys to **Live** keys, add a Live-mode webhook, and redeploy.
+
+From now on, every change pushed to GitHub's `main` branch goes online automatically.
+
+---
+
+## Using the admin page
+
+Go to `/admin` and log in with the email and password from Part 1.
+
+- **Orders**: new paid orders appear under **To pack**. Open one to see the items, the note, the buyer, and the recipient's address. When you send it, enter the courier and tracking number and press **Mark as shipped** (the customer is emailed). Later, press **Mark delivered**. **Unpaid / abandoned** lists checkouts where payment was never completed. You can ignore those.
+- **Cancelling**: "Cancel order" only changes the status. Refund the money yourself in Razorpay → **Transactions → Payments → Refund**.
+- **Products**: replace the sample products with your real ones. Upload photos (the first photo is the cover), set the price and description, and choose the type. Untick **Show in shop** to hide something without deleting it. Tick **Fresh flowers** for products that may only go to your PIN codes.
+- **Gift boxes**: tick the products inside, then press **Use suggested** for a price about 10% below the items' total, or type your own.
+- **PIN codes**: `560` covers every Bengaluru PIN starting with 560. Add single PINs like `562149` (Bagaluru) for nearby areas.
+
+Changes show on the shop right away.
+
+---
+
+## For developers
+
+- Next.js 16 (App Router, Cache Components), React 19, Tailwind CSS 4, TypeScript
+- `lib/catalog.ts`: cached shop data (`"use cache"`, tag `catalog`), refreshed by admin server actions with `updateTag`
+- `lib/orders.ts`: server-side pricing, order creation and payment confirmation (signature check, plus fetching the payment from Razorpay to compare order ID, amount and capture status)
+- `app/api/checkout`, `app/api/checkout/verify`, `app/api/razorpay/webhook`: payment endpoints
+- `app/admin`: admin UI. `proxy.ts` refreshes the Supabase session. Access is limited to `ADMIN_EMAIL`.
+- Row level security: the public key can only read active products, combos and PIN codes. Orders and all writes use the secret key on the server.
+- Commands: `npm run dev`, `npm run build`, `npm run lint`
