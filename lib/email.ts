@@ -3,7 +3,7 @@ import { Resend } from "resend";
 import { site, whatsappUrl } from "./config";
 import { formatDate, formatDateTime } from "./dates";
 import { formatINR } from "./pricing";
-import { orderCode, orderStatusLabel, type Order } from "./types";
+import { LOW_STOCK_LEVEL, orderCode, orderStatusLabel, type Order, type StockRow } from "./types";
 
 const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -128,4 +128,27 @@ export async function sendShippedEmail(order: Order) {
     <p style="margin-top:24px">Thank you for gifting with Kalp.</p>`,
   );
   await send(order.buyer_email, `Your Kalp order ${code} has shipped`, html, site.email);
+}
+
+/** Warns the shop owner that a product is running low (or sold more than was in stock). */
+export async function sendLowStockAlert(order: Order, rows: StockRow[]) {
+  const to = process.env.ORDER_NOTIFICATION_EMAIL || site.email;
+  const lines = rows
+    .map((r) => {
+      const status = r.oversold
+        ? `<strong style="color:#a8726b">Oversold!</strong> There wasn't enough stock for this order. Please check before packing.`
+        : r.stock_left === 0
+          ? "<strong>Sold out</strong> (now shows “Out of stock” on the shop)"
+          : `<strong>${r.stock_left} left</strong>`;
+      return `<tr><td style="padding:6px 12px 6px 0">${esc(r.product_name)}</td><td style="padding:6px 0">${status}</td></tr>`;
+    })
+    .join("");
+  const html = layout(
+    "Stock is running low",
+    `<p style="margin:0 0 12px">After order <strong>${orderCode(order.order_number)}</strong>, these products have ${LOW_STOCK_LEVEL} or fewer pieces left:</p>
+    <table>${lines}</table>
+    <p style="margin-top:24px"><a href="${siteUrl()}/admin/products?filter=low" style="color:#a8726b">Update stock in your admin page →</a></p>`,
+  );
+  const names = rows.map((r) => r.product_name).join(", ");
+  await send(to, `Low stock: ${names}`, html);
 }

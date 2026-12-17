@@ -101,6 +101,8 @@ export function CheckoutForm({ live, freshFlowerPincodes }: { live: LiveIndex; f
         key: order.keyId,
         order_id: order.razorpayOrderId,
         amount: order.amount,
+        // The pieces are held for 20 minutes; close the payment window before that.
+        timeout: 15 * 60,
         currency: "INR",
         name: site.fullName,
         description: `Order ${order.orderCode}`,
