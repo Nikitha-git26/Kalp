@@ -3,7 +3,7 @@ import { Resend } from "resend";
 import { site, whatsappUrl } from "./config";
 import { formatDate, formatDateTime } from "./dates";
 import { formatINR } from "./pricing";
-import { LOW_STOCK_LEVEL, orderCode, orderStatusLabel, type Order, type StockRow } from "./types";
+import { LOW_STOCK_LEVEL, orderCode, orderStatusLabel, paymentMethodLabel, type Order, type StockRow } from "./types";
 
 const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -81,14 +81,24 @@ function deliveryBlock(order: Order) {
   );
 }
 
-/** Tells the shop owner about a new paid order. */
+/** Tells the shop owner about a new order: paid by Razorpay, or UPI QR waiting for a bank check. */
 export async function sendNewOrderNotification(order: Order) {
   const to = process.env.ORDER_NOTIFICATION_EMAIL || site.email;
   const code = orderCode(order.order_number);
+  const upiPending = order.status === "payment_pending";
   const html = layout(
     `New order ${code}`,
-    `<table>${row("Total", `<strong>${formatINR(order.total)}</strong>`)}
-      ${row("Payment", `${esc(orderStatusLabel[order.status])}${order.razorpay_payment_id ? ` (Razorpay ${esc(order.razorpay_payment_id)})` : ""}`)}
+    `${
+      upiPending
+        ? `<p style="background:#f3dfdb;border-radius:10px;padding:12px;margin:0 0 16px"><strong>Check your bank before packing.</strong>
+           The customer says they paid <strong>${formatINR(order.total)}</strong> by UPI with transaction ID (UTR)
+           <strong>${esc(order.upi_utr)}</strong>. When you've found it, open the order and tap <strong>Mark as paid</strong>.
+           The customer is only emailed after that.</p>`
+        : ""
+    }<table>${row("Total", `<strong>${formatINR(order.total)}</strong>`)}
+      ${row("Payment", `${esc(orderStatusLabel[order.status])} · ${esc(paymentMethodLabel[order.payment_method ?? "razorpay"])}`)}
+      ${order.razorpay_payment_id ? row("Razorpay ID", esc(order.razorpay_payment_id)) : ""}
+      ${order.upi_utr ? row("UPI UTR", `<strong>${esc(order.upi_utr)}</strong>`) : ""}
       ${row("Placed", order.paid_at ? formatDateTime(order.paid_at) : formatDateTime(order.created_at))}</table>
     ${section("Items", itemsTable(order))}
     ${noteBlock(order)}

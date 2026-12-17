@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { publicClient, supabaseConfigured } from "./supabase/clients";
-import { NEW_BADGE_DAYS, type Combo, type Product } from "./types";
+import { defaultShopSettings, NEW_BADGE_DAYS, type Combo, type Product, type ShopSettings } from "./types";
 
 export const CATALOG_TAG = "catalog";
 
@@ -9,7 +9,10 @@ export type Catalog = {
   products: Product[];
   combos: Combo[];
   freshFlowerPincodes: string[];
+  settings: ShopSettings;
 };
+
+export const SETTINGS_COLUMNS = "razorpay_enabled, upi_enabled, upi_id, upi_payee_name, upi_qr_image";
 
 const PRODUCT_COLUMNS =
   "id, slug, name, category, price, description, images, local_delivery_only, is_active, sort_order, stock, sold_out, created_at";
@@ -25,17 +28,18 @@ export async function getCatalog(): Promise<Catalog> {
 
   if (!supabaseConfigured) {
     console.warn("Supabase is not configured yet, so the shop is empty. See README.md.");
-    return { products: [], combos: [], freshFlowerPincodes: [] };
+    return { products: [], combos: [], freshFlowerPincodes: [], settings: defaultShopSettings };
   }
 
   const db = publicClient();
-  const [products, combos, pincodes] = await Promise.all([
+  const [products, combos, pincodes, settings] = await Promise.all([
     db.from("products").select(PRODUCT_COLUMNS).order("sort_order").order("name"),
     db
       .from("combos")
       .select(`id, slug, name, description, price, image, is_active, sort_order, combo_items(products(${PRODUCT_COLUMNS}))`)
       .order("sort_order"),
     db.from("delivery_pincodes").select("code"),
+    db.from("shop_settings").select(SETTINGS_COLUMNS).maybeSingle<ShopSettings>(),
   ]);
   if (products.error) throw products.error;
   if (combos.error) throw combos.error;
@@ -57,5 +61,7 @@ export async function getCatalog(): Promise<Catalog> {
         .sort((a, b) => a.sort_order - b.sort_order),
     })),
     freshFlowerPincodes: pincodes.data.map((p) => p.code),
+    // Falls back to Razorpay only until 003_upi_qr.sql has been run.
+    settings: settings.data ?? defaultShopSettings,
   };
 }

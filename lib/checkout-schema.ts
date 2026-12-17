@@ -43,6 +43,7 @@ export const checkoutSchema = z
     state: text("the state", 80),
     pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Please enter a valid 6-digit PIN code"),
     deliveryDate: z.union([z.iso.date("Please choose a valid date"), z.literal("")]),
+    paymentMethod: z.enum(["razorpay", "upi_qr"], "Please choose how you'd like to pay"),
   })
   .superRefine((v, ctx) => {
     if (v.letterForMe && !v.occasion) {

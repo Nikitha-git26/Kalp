@@ -8,6 +8,7 @@ import type { CheckoutInput } from "@/lib/checkout-schema";
 import { MIN_DELIVERY_DAYS, site } from "@/lib/config";
 import { addDays, todayInIndia } from "@/lib/dates";
 import { formatINR, pincodeAllowed } from "@/lib/pricing";
+import type { PaymentMethod, ShopSettings } from "@/lib/types";
 import { useLiveCart, type LiveIndex } from "../cart/useLiveCart";
 import { indianStates } from "./indian-states";
 
@@ -34,7 +35,15 @@ function loadRazorpay() {
 const noop = () => () => {};
 const useMinDeliveryDate = () => useSyncExternalStore(noop, () => addDays(todayInIndia(), MIN_DELIVERY_DAYS), () => "");
 
-export function CheckoutForm({ live, freshFlowerPincodes }: { live: LiveIndex; freshFlowerPincodes: string[] }) {
+export function CheckoutForm({
+  live,
+  freshFlowerPincodes,
+  payments,
+}: {
+  live: LiveIndex;
+  freshFlowerPincodes: string[];
+  payments: Pick<ShopSettings, "razorpay_enabled" | "upi_enabled">;
+}) {
   const router = useRouter();
   const hydrated = useHydrated();
   const { state, lines, subtotal, shipping, total, needsLocalDelivery } = useLiveCart(live);
@@ -43,6 +52,11 @@ export function CheckoutForm({ live, freshFlowerPincodes }: { live: LiveIndex; f
   const [pincode, setPincode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const methods = (["razorpay", "upi_qr"] as const).filter((m) =>
+    m === "razorpay" ? payments.razorpay_enabled : payments.upi_enabled,
+  );
+  const [chosen, setChosen] = useState<PaymentMethod | null>(null);
+  const method = chosen && methods.includes(chosen) ? chosen : (methods[0] ?? null);
 
   if (!hydrated) return <div className="min-h-[60vh]" />;
   if (lines.length === 0) {
@@ -61,6 +75,7 @@ export function CheckoutForm({ live, freshFlowerPincodes }: { live: LiveIndex; f
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!method) return;
     setError(null);
     setBusy(true);
     const f = new FormData(e.currentTarget);
@@ -82,6 +97,7 @@ export function CheckoutForm({ live, freshFlowerPincodes }: { live: LiveIndex; f
       state: get("state"),
       pincode: get("pincode"),
       deliveryDate: get("deliveryDate"),
+      paymentMethod: method,
     };
 
     try {
@@ -92,6 +108,12 @@ export function CheckoutForm({ live, freshFlowerPincodes }: { live: LiveIndex; f
       });
       const order = await res.json();
       if (!res.ok) throw new Error(order.error ?? "Something went wrong. Please try again.");
+
+      // UPI QR: the order page shows the QR code and asks for the UTR.
+      if (order.method === "upi_qr") {
+        router.push(`/order/${order.orderId}`);
+        return;
+      }
 
       if (!(await loadRazorpay()) || !window.Razorpay) {
         throw new Error("Couldn't load the payment window. Please check your internet connection and try again.");
@@ -207,6 +229,31 @@ export function CheckoutForm({ live, freshFlowerPincodes }: { live: LiveIndex; f
             <p className="mt-1 text-xs text-muted">We&apos;ll do our best to deliver on this day.</p>
           </div>
         </Fieldset>
+
+        <Fieldset title="Payment">
+          {methods.length === 0 ? (
+            <p className="rounded-xl bg-blush/60 p-3 text-sm">
+              Online payment is paused right now. Please <Link href="/contact" className="underline">message us</Link> to order.
+            </p>
+          ) : (
+            methods.map((m) => (
+              <label
+                key={m}
+                className={`flex cursor-pointer items-start gap-3 rounded-2xl p-4 ring-1 transition ${method === m ? "bg-blush/40 ring-rose" : "bg-white ring-line"}`}
+              >
+                <input type="radio" name="paymentMethod" className="mt-1 h-4 w-4 accent-rose" checked={method === m} onChange={() => setChosen(m)} />
+                <span>
+                  <span className="block">{m === "razorpay" ? "Pay online: UPI or card" : "Pay by UPI QR"}</span>
+                  <span className="text-xs text-muted">
+                    {m === "razorpay"
+                      ? "Secure payment through Razorpay. Your order is confirmed straight away."
+                      : "Scan our QR code or use our UPI ID in any UPI app, then enter your 12-digit transaction ID (UTR). We confirm your order once we've checked the payment."}
+                  </span>
+                </span>
+              </label>
+            ))
+          )}
+        </Fieldset>
       </div>
 
       <aside className="space-y-4 rounded-3xl bg-cream p-6 ring-1 ring-line md:sticky md:top-24">
@@ -247,10 +294,10 @@ export function CheckoutForm({ live, freshFlowerPincodes }: { live: LiveIndex; f
             {error}
           </p>
         )}
-        <button type="submit" className="btn btn-primary w-full" disabled={busy || freshFlowerProblem}>
-          {busy ? "Opening payment…" : `Pay ${formatINR(total)}`}
+        <button type="submit" className="btn btn-primary w-full" disabled={busy || freshFlowerProblem || !method}>
+          {busy ? "Please wait…" : method === "upi_qr" ? "Continue to UPI payment" : `Pay ${formatINR(total)}`}
         </button>
-        <p className="text-center text-xs text-muted">UPI and cards via Razorpay. No cash on delivery.</p>
+        <p className="text-center text-xs text-muted">No cash on delivery.</p>
         <p className="text-center text-xs text-muted">
           By paying you agree to our <Link href="/terms" className="underline">terms</Link> and{" "}
           <Link href="/returns" className="underline">returns policy</Link>.

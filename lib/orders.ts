@@ -1,6 +1,6 @@
 import "server-only";
 import { revalidateTag } from "next/cache";
-import { CATALOG_TAG } from "./catalog";
+import { CATALOG_TAG, SETTINGS_COLUMNS } from "./catalog";
 import { MIN_DELIVERY_DAYS } from "./config";
 import { normalisePhone, type CheckoutData } from "./checkout-schema";
 import { addDays, todayInIndia } from "./dates";
@@ -8,7 +8,16 @@ import { sendLowStockAlert, sendNewOrderNotification, sendOrderConfirmation } fr
 import { pincodeAllowed, shippingFor } from "./pricing";
 import { capturePayment, createRazorpayOrder, fetchPayment, razorpayKeyId } from "./razorpay";
 import { secretClient } from "./supabase/clients";
-import { LOW_STOCK_LEVEL, orderCode, type Order, type OrderItem, type StockRow } from "./types";
+import {
+  defaultShopSettings,
+  LOW_STOCK_LEVEL,
+  orderCode,
+  UTR_PATTERN,
+  type Order,
+  type OrderItem,
+  type ShopSettings,
+  type StockRow,
+} from "./types";
 
 /** A problem the shopper can fix; its message is shown to them. */
 export class CheckoutError extends Error {}
@@ -18,12 +27,23 @@ type ProductRow = { id: string; name: string; price: number; category: string; l
 // Stock changed, so shop pages should show the new "Out of stock" labels.
 const refreshShop = () => revalidateTag(CATALOG_TAG, "max");
 
+/** Payment settings straight from the database (not cached), for decisions about money. */
+export async function currentSettings(): Promise<ShopSettings> {
+  const { data } = await secretClient().from("shop_settings").select(SETTINGS_COLUMNS).maybeSingle<ShopSettings>();
+  return data ?? defaultShopSettings;
+}
+
 /**
  * Prices the bag from the database (never from the browser), checks delivery rules,
- * holds the stock for 20 minutes, saves the order and opens a Razorpay order for the total.
+ * holds the stock for 20 minutes and saves the order. For Razorpay it also opens a Razorpay
+ * order for the total; for UPI QR the customer pays by hand and then enters their UTR.
  */
 export async function createOrder(data: CheckoutData) {
   const db = secretClient();
+  const settings = await currentSettings();
+  if (data.paymentMethod === "razorpay" ? !settings.razorpay_enabled : !settings.upi_enabled) {
+    throw new CheckoutError("That payment option isn't available right now. Please choose another one.");
+  }
   const productIds = data.lines.filter((l) => l.kind === "product").map((l) => l.id);
   const comboIds = data.lines.filter((l) => l.kind === "combo").map((l) => l.id);
 
@@ -120,6 +140,7 @@ export async function createOrder(data: CheckoutData) {
       shipping,
       total,
       stock_units: [...units].map(([product_id, quantity]) => ({ product_id, quantity })),
+      payment_method: data.paymentMethod,
     })
     .select("id, order_number")
     .single();
@@ -142,6 +163,10 @@ export async function createOrder(data: CheckoutData) {
   }
   refreshShop();
 
+  if (data.paymentMethod === "upi_qr") {
+    return { method: "upi_qr" as const, orderId: order.id as string, orderCode: orderCode(order.order_number) };
+  }
+
   let rzpOrder;
   try {
     rzpOrder = await createRazorpayOrder(total * 100, orderCode(order.order_number), { order_id: order.id });
@@ -154,6 +179,7 @@ export async function createOrder(data: CheckoutData) {
   }
 
   return {
+    method: "razorpay" as const,
     orderId: order.id as string,
     orderCode: orderCode(order.order_number),
     razorpayOrderId: rzpOrder.id,
@@ -197,19 +223,98 @@ export async function confirmPayment(razorpayOrderId: string, paymentId: string)
   if (updateError) throw updateError;
   if (!updated) return order; // another request marked it paid first
 
-  // Keep the held stock (or take it now if the hold ran out), then warn about low stock.
-  const stock = await db.rpc("commit_order_stock", { p_order_id: updated.id });
-  if (stock.error) console.error("Could not update stock for order", updated.id, stock.error);
+  await finishPaidOrder(updated, { notifyOwner: true });
+  return updated;
+}
+
+/**
+ * After an order becomes paid: keep the held stock (or take it now if the hold ran out),
+ * email the customer their confirmation, and warn the owner about low stock.
+ */
+async function finishPaidOrder(order: Order, { notifyOwner }: { notifyOwner: boolean }) {
+  const stock = await secretClient().rpc("commit_order_stock", { p_order_id: order.id });
+  if (stock.error) console.error("Could not update stock for order", order.id, stock.error);
   else refreshShop();
   const lowStock = ((stock.data ?? []) as StockRow[]).filter(
     (r) => r.oversold || (r.stock_left !== null && r.stock_left <= LOW_STOCK_LEVEL),
   );
 
   const results = await Promise.allSettled([
-    sendNewOrderNotification(updated),
-    sendOrderConfirmation(updated),
-    lowStock.length ? sendLowStockAlert(updated, lowStock) : null,
+    notifyOwner ? sendNewOrderNotification(order) : null,
+    sendOrderConfirmation(order),
+    lowStock.length ? sendLowStockAlert(order, lowStock) : null,
   ]);
   results.forEach((r) => r.status === "rejected" && console.error(r.reason));
+}
+
+/**
+ * The customer paid by UPI QR and entered their 12-digit UTR. The order becomes
+ * "Payment pending", its pieces stay held, and the owner is emailed to check their bank.
+ */
+export async function submitUpiPayment(orderId: string, utr: string) {
+  if (!UTR_PATTERN.test(utr)) throw new CheckoutError("Please enter the 12-digit UPI transaction ID (UTR).");
+  const db = secretClient();
+
+  const { data: updated, error } = await db
+    .from("orders")
+    .update({ status: "payment_pending", upi_utr: utr, payment_submitted_at: new Date().toISOString() })
+    .eq("id", orderId)
+    .eq("payment_method", "upi_qr")
+    .in("status", ["awaiting_payment", "payment_failed"])
+    .select("*")
+    .maybeSingle<Order & { stock_reserved: boolean }>();
+  if (error?.code === "23505") {
+    throw new CheckoutError("This UTR has already been used for another order. Please check the number.");
+  }
+  if (error) throw error;
+  if (!updated) throw new CheckoutError("This order can't take a UPI payment. It may already be paid or cancelled.");
+
+  // If the customer took longer than the 20-minute hold, hold the pieces again now. If one sold
+  // out meanwhile, the order still goes ahead (they've paid) and the low-stock email flags it.
+  if (!updated.stock_reserved) {
+    const again = await db.rpc("reserve_order_stock", { p_order_id: orderId });
+    if (again.error && again.error.message !== "OUT_OF_STOCK") console.error("Could not re-hold stock", orderId, again.error);
+  }
+  // Keep holding until the owner marks it paid or cancels it.
+  await db.from("orders").update({ reserved_until: null }).eq("id", orderId);
+  refreshShop();
+
+  try {
+    await sendNewOrderNotification(updated);
+  } catch (err) {
+    console.error(err);
+  }
   return updated;
+}
+
+/** The owner checked their bank and found the UPI payment. Only now is the customer emailed. */
+export async function markUpiOrderPaid(orderId: string) {
+  const { data: updated, error } = await secretClient()
+    .from("orders")
+    .update({ status: "paid", paid_at: new Date().toISOString() })
+    .eq("id", orderId)
+    .eq("status", "payment_pending")
+    .select("*")
+    .maybeSingle<Order>();
+  if (error) throw error;
+  if (!updated) return null; // already marked
+  await finishPaidOrder(updated, { notifyOwner: false });
+  return updated;
+}
+
+/** The owner couldn't find the UPI payment: cancel the order and put its pieces back. */
+export async function rejectUpiPayment(orderId: string) {
+  const db = secretClient();
+  const { data, error } = await db
+    .from("orders")
+    .update({ status: "cancelled" })
+    .eq("id", orderId)
+    .eq("status", "payment_pending")
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return;
+  const released = await db.rpc("release_order_stock", { p_order_id: orderId });
+  if (released.error) throw released.error;
+  refreshShop();
 }

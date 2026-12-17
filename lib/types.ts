@@ -65,6 +65,7 @@ export type Combo = {
 
 export type OrderStatus =
   | "awaiting_payment"
+  | "payment_pending"
   | "paid"
   | "shipped"
   | "delivered"
@@ -73,6 +74,7 @@ export type OrderStatus =
 
 export const orderStatusLabel: Record<OrderStatus, string> = {
   awaiting_payment: "Awaiting payment",
+  payment_pending: "Payment pending – check bank",
   paid: "Paid – to pack",
   shipped: "Shipped",
   delivered: "Delivered",
@@ -113,14 +115,48 @@ export type Order = {
   subtotal: number;
   shipping: number;
   total: number;
+  payment_method: PaymentMethod;
   razorpay_order_id: string | null;
   razorpay_payment_id: string | null;
+  upi_utr: string | null; // 12-digit UPI transaction ID the customer entered
+  payment_submitted_at: string | null;
   paid_at: string | null;
   courier: string | null;
   tracking_number: string | null;
   shipped_at: string | null;
   created_at: string;
 };
+
+export type PaymentMethod = "razorpay" | "upi_qr";
+
+export const paymentMethodLabel: Record<PaymentMethod, string> = {
+  razorpay: "Razorpay (UPI / card)",
+  upi_qr: "UPI QR (checked by hand)",
+};
+
+/** Payment options, switched on and off from the admin page. */
+export type ShopSettings = {
+  razorpay_enabled: boolean;
+  upi_enabled: boolean;
+  upi_id: string;
+  upi_payee_name: string;
+  upi_qr_image: string | null;
+};
+
+// Used until 003_upi_qr.sql has been run in Supabase.
+export const defaultShopSettings: ShopSettings = {
+  razorpay_enabled: true,
+  upi_enabled: false,
+  upi_id: "8838491590@ibl",
+  upi_payee_name: "Kalp Studioo",
+  upi_qr_image: null,
+};
+
+export const UTR_PATTERN = /^\d{12}$/;
+
+/** Opens the customer's UPI app with your UPI ID, the amount and the order number filled in. */
+export const upiPayLink = (s: Pick<ShopSettings, "upi_id" | "upi_payee_name">, amount: number, note: string) =>
+  `upi://pay?${new URLSearchParams({ pa: s.upi_id, pn: s.upi_payee_name, am: amount.toFixed(2), cu: "INR", tn: note })}`;
 
 /** One product's stock after an order was paid (from commit_order_stock). */
 export type StockRow = { item_id: string; product_name: string; stock_left: number | null; oversold: boolean };

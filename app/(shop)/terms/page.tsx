@@ -26,7 +26,11 @@ export default function TermsPage() {
       <h2>Prices and payment</h2>
       <ul>
         <li>All prices are in Indian Rupees (₹). Shipping charges are shown before you pay.</li>
-        <li>We accept UPI and debit or credit cards through Razorpay. We do not offer cash on delivery.</li>
+        <li>
+          We accept UPI and debit or credit cards through Razorpay, and direct UPI payments to our UPI QR code. We do not
+          offer cash on delivery.
+        </li>
+        <li>For direct UPI payments, your order is confirmed once we have checked that the payment reached our account.</li>
         <li>An order is confirmed only after payment is successfully received and verified.</li>
         <li>If a price is shown incorrectly because of an error, we may cancel the order and refund you in full.</li>
       </ul>
