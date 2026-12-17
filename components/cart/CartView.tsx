@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { cart, lineKey, useHydrated, type CartLine } from "@/lib/cart-store";
+import { cart, lineKey, maxFor, useHydrated, type CartLine } from "@/lib/cart-store";
 import { shipping as shippingConfig } from "@/lib/config";
 import { formatINR } from "@/lib/pricing";
 import { ProductImage } from "../ProductImage";
@@ -11,11 +11,11 @@ import { useLiveCart, type LiveIndex } from "./useLiveCart";
 
 export function CartView({ live, letterLine }: { live: LiveIndex; letterLine: Omit<CartLine, "quantity"> | null }) {
   const hydrated = useHydrated();
-  const { state, lines, unavailable, subtotal, shipping, total, hasLetter } = useLiveCart(live);
+  const { state, lines, unavailable, soldOut, subtotal, shipping, total, hasLetter } = useLiveCart(live);
 
   if (!hydrated) return <div className="min-h-[40vh]" />;
 
-  if (lines.length === 0 && unavailable.length === 0) {
+  if (lines.length === 0 && unavailable.length === 0 && soldOut.length === 0) {
     return (
       <div className="py-16 text-center">
         <p className="font-serif text-3xl">Your bag is empty</p>
@@ -45,11 +45,16 @@ export function CartView({ live, letterLine }: { live: LiveIndex; letterLine: Om
                     <p className="font-serif text-xl leading-tight">{line.name}</p>
                     <p className="mt-1 text-sm text-muted">{formatINR(line.price)}</p>
                     {line.localOnly && <p className="mt-1 text-xs text-rose">Fresh flowers · Bengaluru only</p>}
+                    {line.reduced ? (
+                      <p className="mt-1 text-xs text-rose">Only {line.quantity} left, so we&apos;ve reduced the quantity</p>
+                    ) : (
+                      line.maxQuantity != null && line.maxQuantity <= 3 && <p className="mt-1 text-xs text-rose">Only {line.maxQuantity} left</p>
+                    )}
                   </div>
                   <p className="shrink-0">{formatINR(line.price * line.quantity)}</p>
                 </div>
                 <div className="flex items-center justify-between">
-                  <QuantityStepper value={line.quantity} onChange={(q) => cart.setQuantity(lineKey(line), q)} />
+                  <QuantityStepper value={line.quantity} max={maxFor(line)} onChange={(q) => cart.setQuantity(lineKey(line), q)} />
                   <button type="button" className="text-sm text-muted underline underline-offset-4" onClick={() => cart.remove(lineKey(line))}>
                     Remove
                   </button>
@@ -58,6 +63,24 @@ export function CartView({ live, letterLine }: { live: LiveIndex; letterLine: Om
             </li>
           ))}
         </ul>
+
+        {soldOut.length > 0 && (
+          <div className="rounded-2xl bg-blush/50 p-4 text-sm">
+            <p className="mb-2">Sorry, these have sold out and won&apos;t be included:</p>
+            <ul className="space-y-1">
+              {soldOut.map((l) => (
+                <li key={lineKey(l)} className="flex justify-between gap-3">
+                  <span>
+                    {l.name} <span className="text-muted">· Out of stock</span>
+                  </span>
+                  <button type="button" className="underline" onClick={() => cart.remove(lineKey(l))}>
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {unavailable.length > 0 && (
           <div className="rounded-2xl bg-blush/50 p-4 text-sm">

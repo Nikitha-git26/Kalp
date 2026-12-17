@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { cart, type CartLine } from "@/lib/cart-store";
+import { cart, maxFor, type CartLine } from "@/lib/cart-store";
 import { GiftNoteFields } from "./GiftNoteFields";
 import { QuantityStepper } from "./QuantityStepper";
 
@@ -16,12 +16,26 @@ export function AddToCartForm({
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
+  if (line.outOfStock) {
+    return (
+      <div className="space-y-2">
+        <button type="button" className="btn w-full cursor-not-allowed bg-line text-muted" disabled aria-disabled>
+          Out of stock
+        </button>
+        <p className="text-center text-sm text-muted">This piece has sold out. Message us to ask when it&apos;s back.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <GiftNoteFields letterLine={letterLine} pendingHasLetter={line.hasLetter} />
 
+      {line.maxQuantity != null && line.maxQuantity <= 3 && (
+        <p className="text-sm text-rose">Only {line.maxQuantity} left</p>
+      )}
       <div className="flex items-center gap-3">
-        <QuantityStepper value={quantity} onChange={setQuantity} />
+        <QuantityStepper value={quantity} max={maxFor(line)} onChange={setQuantity} />
         <button
           type="button"
           className="btn btn-primary flex-1"

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ProductCard } from "@/components/ProductCard";
 import { getCatalog } from "@/lib/catalog";
-import { isJewellery, jewelleryCategories } from "@/lib/types";
+import { inStockFirst, isJewellery, isOutOfStock, jewelleryCategories } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Shop jewellery",
@@ -28,7 +28,10 @@ async function FilteredProducts({ searchParams }: Pick<PageProps<"/shop">, "sear
   const { type } = await searchParams;
   const { products } = await getCatalog();
   const active = jewelleryCategories.find((c) => c.id === type)?.id;
-  const shown = products.filter((p) => (active ? p.category === active : isJewellery(p.category)));
+  const shown = inStockFirst(
+    products.filter((p) => (active ? p.category === active : isJewellery(p.category))),
+    isOutOfStock,
+  );
 
   const chip = (selected: boolean) =>
     `shrink-0 rounded-full px-4 py-2 text-sm transition ${selected ? "bg-ink text-cream" : "bg-cream ring-1 ring-line hover:ring-gold-soft"}`;

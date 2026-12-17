@@ -58,15 +58,20 @@ export function ProductImage({
   category,
   sizes = "(min-width: 768px) 33vw, 50vw",
   preload = false,
+  dimmed = false,
+  children,
 }: {
   src?: string | null;
   alt: string;
   category: string;
   sizes?: string;
   preload?: boolean;
+  dimmed?: boolean; // greyed out, e.g. when sold out
+  children?: React.ReactNode; // badges shown on top
 }) {
   return (
     <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-blush/60">
+      <div className={`absolute inset-0 ${dimmed ? "opacity-55 grayscale" : ""}`}>
       {src ? (
         <Image src={src} alt={alt} fill sizes={sizes} preload={preload} className="object-cover" />
       ) : (
@@ -76,6 +81,19 @@ export function ProductImage({
           </svg>
         </div>
       )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Small labels in the photo's top-left corner. */
+export function StockBadges({ isNew, outOfStock }: { isNew?: boolean; outOfStock?: boolean }) {
+  if (!isNew && !outOfStock) return null;
+  return (
+    <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
+      {outOfStock && <span className="rounded-full bg-ink/85 px-2.5 py-1 text-[0.65rem] uppercase tracking-[0.14em] text-cream">Out of stock</span>}
+      {isNew && !outOfStock && <span className="rounded-full bg-cream/95 px-2.5 py-1 text-[0.65rem] uppercase tracking-[0.14em] text-rose">New</span>}
     </div>
   );
 }

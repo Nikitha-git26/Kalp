@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ProductCard } from "@/components/ProductCard";
 import { getCatalog } from "@/lib/catalog";
+import { inStockFirst, isOutOfStock } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Gift add-ons",
@@ -9,8 +10,8 @@ export const metadata: Metadata = {
 
 export default async function GiftAddOnsPage() {
   const { products } = await getCatalog();
-  const letters = products.filter((p) => p.category === "letters");
-  const bouquets = products.filter((p) => p.category === "bouquets");
+  const letters = inStockFirst(products.filter((p) => p.category === "letters"), isOutOfStock);
+  const bouquets = inStockFirst(products.filter((p) => p.category === "bouquets"), isOutOfStock);
 
   return (
     <div className="container-page py-12 md:py-16">

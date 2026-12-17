@@ -29,9 +29,27 @@ export type Product = {
   description: string;
   images: string[];
   local_delivery_only: boolean;
-  is_active: boolean;
+  is_active: boolean; // false = draft, hidden from the shop
   sort_order: number;
+  stock: number | null; // null = not counted (made to order)
+  sold_out: boolean; // the manual "Out of stock" switch
+  created_at: string;
+  is_new?: boolean; // added in the last NEW_BADGE_DAYS days (set by the catalogue)
 };
+
+export const NEW_BADGE_DAYS = 14;
+export const LOW_STOCK_LEVEL = 2;
+
+export const isOutOfStock = (p: Pick<Product, "stock" | "sold_out">) => p.sold_out || (p.stock !== null && p.stock <= 0);
+
+/** How many a shopper may buy: null when not counted. */
+export const availableStock = (p: Pick<Product, "stock" | "sold_out">) => (p.sold_out ? 0 : p.stock);
+
+export const comboOutOfStock = (c: Pick<Combo, "items">) => c.items.some(isOutOfStock);
+
+/** In-stock items first, keeping the existing order within each group. */
+export const inStockFirst = <T,>(items: T[], outOfStock: (item: T) => boolean) =>
+  [...items.filter((i) => !outOfStock(i)), ...items.filter(outOfStock)];
 
 export type Combo = {
   id: string;
@@ -103,5 +121,8 @@ export type Order = {
   shipped_at: string | null;
   created_at: string;
 };
+
+/** One product's stock after an order was paid (from commit_order_stock). */
+export type StockRow = { item_id: string; product_name: string; stock_left: number | null; oversold: boolean };
 
 export const orderCode = (n: number) => `KALP-${n}`;

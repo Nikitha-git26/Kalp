@@ -3,12 +3,12 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddToCartForm } from "@/components/cart/AddToCartForm";
 import { PincodeChecker } from "@/components/PincodeChecker";
-import { ProductImage } from "@/components/ProductImage";
+import { ProductImage, StockBadges } from "@/components/ProductImage";
 import { getCatalog } from "@/lib/catalog";
 import { shipping } from "@/lib/config";
 import { productLine } from "@/lib/cart-lines";
 import { formatINR } from "@/lib/pricing";
-import { categoryLabel, isJewellery } from "@/lib/types";
+import { categoryLabel, isJewellery, isOutOfStock } from "@/lib/types";
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">) {
   const { slug } = await params;
@@ -42,7 +42,16 @@ async function ProductDetails({ params }: Pick<PageProps<"/product/[slug]">, "pa
 
       <div className="mt-6 grid gap-8 md:grid-cols-2 md:gap-14">
         <div className="space-y-3">
-          <ProductImage src={cover} alt={product.name} category={product.category} sizes="(min-width: 768px) 50vw, 100vw" preload />
+          <ProductImage
+            src={cover}
+            alt={product.name}
+            category={product.category}
+            sizes="(min-width: 768px) 50vw, 100vw"
+            preload
+            dimmed={isOutOfStock(product)}
+          >
+            <StockBadges isNew={product.is_new} outOfStock={isOutOfStock(product)} />
+          </ProductImage>
           {more.length > 0 && (
             <div className="grid grid-cols-3 gap-3">
               {more.map((src, i) => (

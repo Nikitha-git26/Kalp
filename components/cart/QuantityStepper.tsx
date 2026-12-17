@@ -1,6 +1,6 @@
 "use client";
 
-export function QuantityStepper({ value, onChange }: { value: number; onChange: (q: number) => void }) {
+export function QuantityStepper({ value, onChange, max = 10 }: { value: number; onChange: (q: number) => void; max?: number }) {
   return (
     <div className="flex items-center rounded-full border border-line bg-white">
       <button
@@ -19,7 +19,7 @@ export function QuantityStepper({ value, onChange }: { value: number; onChange: 
         type="button"
         className="h-11 w-10 text-lg disabled:opacity-30"
         aria-label="Increase quantity"
-        disabled={value >= 10}
+        disabled={value >= max}
         onClick={() => onChange(value + 1)}
       >
         +

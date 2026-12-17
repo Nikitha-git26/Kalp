@@ -17,6 +17,8 @@ export type CartLine = {
   quantity: number;
   localOnly: boolean; // contains fresh flowers
   hasLetter: boolean; // is or contains the handwritten letter
+  outOfStock?: boolean;
+  maxQuantity?: number | null; // pieces left; null = not counted
 };
 
 export type CartState = {
@@ -73,7 +75,9 @@ function subscribe(listener: () => void) {
 }
 
 export const lineKey = (line: Pick<CartLine, "kind" | "id">) => `${line.kind}:${line.id}`;
-const clamp = (q: number) => Math.min(MAX_QUANTITY, Math.max(1, Math.floor(q)));
+export const maxFor = (line: Pick<CartLine, "maxQuantity">) =>
+  Math.max(1, Math.min(MAX_QUANTITY, line.maxQuantity ?? MAX_QUANTITY));
+const clamp = (q: number, line: Pick<CartLine, "maxQuantity">) => Math.min(maxFor(line), Math.max(1, Math.floor(q)));
 
 export const cart = {
   add(line: Omit<CartLine, "quantity">, quantity = 1) {
@@ -81,12 +85,12 @@ export const cart = {
     const existing = lines.find((l) => lineKey(l) === lineKey(line));
     update({
       lines: existing
-        ? lines.map((l) => (l === existing ? { ...l, ...line, quantity: clamp(l.quantity + quantity) } : l))
-        : [...lines, { ...line, quantity: clamp(quantity) }],
+        ? lines.map((l) => (l === existing ? { ...l, ...line, quantity: clamp(l.quantity + quantity, line) } : l))
+        : [...lines, { ...line, quantity: clamp(quantity, line) }],
     });
   },
   setQuantity(key: string, quantity: number) {
-    update({ lines: getSnapshot().lines.map((l) => (lineKey(l) === key ? { ...l, quantity: clamp(quantity) } : l)) });
+    update({ lines: getSnapshot().lines.map((l) => (lineKey(l) === key ? { ...l, quantity: clamp(quantity, l) } : l)) });
   },
   remove(key: string) {
     update({ lines: getSnapshot().lines.filter((l) => lineKey(l) !== key) });

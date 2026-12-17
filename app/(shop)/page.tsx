@@ -4,11 +4,12 @@ import { ComboCard, ProductCard } from "@/components/ProductCard";
 import { getCatalog } from "@/lib/catalog";
 import { instagramUrl, site } from "@/lib/config";
 import { formatINR } from "@/lib/pricing";
-import { isJewellery, jewelleryCategories } from "@/lib/types";
+import { comboOutOfStock, inStockFirst, isJewellery, isOutOfStock, jewelleryCategories } from "@/lib/types";
 
 export default async function HomePage() {
-  const { products, combos } = await getCatalog();
-  const jewellery = products.filter((p) => isJewellery(p.category));
+  const { products, combos: allCombos } = await getCatalog();
+  const jewellery = inStockFirst(products.filter((p) => isJewellery(p.category)), isOutOfStock);
+  const combos = inStockFirst(allCombos, comboOutOfStock);
   const letter = products.find((p) => p.category === "letters");
   const bouquets = products.filter((p) => p.category === "bouquets");
   const lowestBouquet = bouquets.length ? Math.min(...bouquets.map((b) => b.price)) : null;

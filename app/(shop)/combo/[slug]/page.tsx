@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddToCartForm } from "@/components/cart/AddToCartForm";
 import { PincodeChecker } from "@/components/PincodeChecker";
-import { ProductImage } from "@/components/ProductImage";
+import { ProductImage, StockBadges } from "@/components/ProductImage";
 import { getCatalog } from "@/lib/catalog";
 import { comboImage, comboItemsTotal, comboLine, productLine } from "@/lib/cart-lines";
 import { formatINR } from "@/lib/pricing";
+import { comboOutOfStock, isOutOfStock } from "@/lib/types";
 
 export async function generateMetadata({ params }: PageProps<"/combo/[slug]">) {
   const { slug } = await params;
@@ -38,7 +39,16 @@ async function ComboDetails({ params }: Pick<PageProps<"/combo/[slug]">, "params
       </Link>
 
       <div className="mt-6 grid gap-8 md:grid-cols-2 md:gap-14">
-        <ProductImage src={comboImage(combo)} alt={combo.name} category="combo" sizes="(min-width: 768px) 50vw, 100vw" preload />
+        <ProductImage
+          src={comboImage(combo)}
+          alt={combo.name}
+          category="combo"
+          sizes="(min-width: 768px) 50vw, 100vw"
+          preload
+          dimmed={comboOutOfStock(combo)}
+        >
+          <StockBadges outOfStock={comboOutOfStock(combo)} />
+        </ProductImage>
 
         <div className="space-y-6">
           <div>
@@ -64,7 +74,7 @@ async function ComboDetails({ params }: Pick<PageProps<"/combo/[slug]">, "params
                   <Link href={`/product/${p.slug}`} className="hover:text-rose">
                     {p.name}
                   </Link>
-                  <span className="text-sm text-muted">{formatINR(p.price)}</span>
+                  <span className="text-sm text-muted">{isOutOfStock(p) ? "Out of stock" : formatINR(p.price)}</span>
                 </li>
               ))}
             </ul>
