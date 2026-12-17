@@ -13,6 +13,7 @@ const nav = [
   { href: "/admin/products", label: "Products" },
   { href: "/admin/combos", label: "Gift boxes" },
   { href: "/admin/pincodes", label: "PIN codes" },
+  { href: "/admin/settings", label: "Payments" },
 ] as const;
 
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {

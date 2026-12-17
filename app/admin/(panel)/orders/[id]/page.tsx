@@ -4,9 +4,9 @@ import { requireAdmin } from "@/lib/admin";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatINR } from "@/lib/pricing";
 import { secretClient } from "@/lib/supabase/clients";
-import { orderCode, orderStatusLabel, type Order } from "@/lib/types";
+import { orderCode, orderStatusLabel, paymentMethodLabel, type Order } from "@/lib/types";
 import { StatusBadge } from "../../StatusBadge";
-import { OrderStatusButtons, ShipForm } from "./OrderForms";
+import { OrderStatusButtons, ShipForm, UpiCheckButtons } from "./OrderForms";
 
 export default async function AdminOrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   await requireAdmin();
@@ -85,10 +85,14 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
         <div className="space-y-6">
           <Card title="Payment">
             <dl className="space-y-1 text-sm">
+              <Row label="Method" value={paymentMethodLabel[order.payment_method ?? "razorpay"]} />
               <Row label="Placed" value={formatDateTime(order.created_at)} />
+              {order.payment_submitted_at && <Row label="UTR sent" value={formatDateTime(order.payment_submitted_at)} />}
               <Row label="Paid" value={order.paid_at ? formatDateTime(order.paid_at) : "Not paid"} />
               {order.razorpay_payment_id && <Row label="Razorpay ID" value={<code className="text-xs">{order.razorpay_payment_id}</code>} />}
+              {order.upi_utr && <Row label="UPI UTR" value={<code className="text-base tracking-wider">{order.upi_utr}</code>} />}
             </dl>
+            {order.status === "payment_pending" && <UpiCheckButtons id={order.id} amount={order.total} utr={order.upi_utr ?? ""} />}
           </Card>
 
           {paid && (

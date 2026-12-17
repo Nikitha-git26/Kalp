@@ -7,6 +7,7 @@ import { orderCode, orderStatusLabel, type Order } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
 
 const filters = [
+  { id: "check", label: "Check UPI payment", statuses: ["payment_pending"] },
   { id: "paid", label: "To pack", statuses: ["paid"] },
   { id: "shipped", label: "Shipped", statuses: ["shipped"] },
   { id: "delivered", label: "Delivered", statuses: ["delivered"] },
@@ -17,9 +18,16 @@ const filters = [
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin">) {
   await requireAdmin();
   const { status } = await searchParams;
-  const filter = filters.find((f) => f.id === status) ?? filters[0];
+  const db = secretClient();
 
-  const { data, error } = await secretClient()
+  // UPI payments waiting for a bank check come first when there are any.
+  const { count: toCheck } = await db
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "payment_pending");
+  const filter = filters.find((f) => f.id === status) ?? (toCheck ? filters[0] : filters[1]);
+
+  const { data, error } = await db
     .from("orders")
     .select("*")
     .in("status", [...filter.statuses])
@@ -39,6 +47,9 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
             className={`shrink-0 rounded-full px-4 py-2 text-sm ${f.id === filter.id ? "bg-ink text-cream" : "bg-cream ring-1 ring-line"}`}
           >
             {f.label}
+            {f.id === "check" && toCheck ? (
+              <span className="ml-1.5 rounded-full bg-rose px-1.5 text-xs text-white">{toCheck}</span>
+            ) : null}
           </Link>
         ))}
       </nav>

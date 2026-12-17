@@ -16,6 +16,7 @@ This folder is the Kalp online store. It's built with Next.js and Tailwind CSS, 
 - Checkout: buyer details, "This is a gift" with recipient details and address, optional delivery date
 - Shipping ₹99, free from ₹999
 - Payment by UPI and card through Razorpay. Every payment is checked with Razorpay on the server before an order is marked as paid.
+- Or "Pay by UPI QR": the customer pays your UPI QR or UPI ID directly and enters their 12-digit transaction ID (UTR). You check your bank and mark the order paid. Each option can be switched on or off from the admin page.
 - Confirmation email to the customer, and a new-order email to you
 - About, Contact (WhatsApp and Instagram), Shipping, Returns & Refunds, Privacy and Terms pages
 
@@ -25,6 +26,7 @@ This folder is the Kalp online store. It's built with Next.js and Tailwind CSS, 
 - Stock goes down when orders are paid, sold-out items show "Out of stock", and you get an email when stock is low
 - Create and edit gift boxes. The page suggests a price about 10% below the items bought separately.
 - Add or remove the PIN codes where fresh flowers can be delivered
+- Check UPI QR payments and mark them paid; upload your UPI QR; switch Razorpay and UPI QR on or off
 
 **Settings that live in code** (change them in [lib/config.ts](lib/config.ts)): contact details, shipping fee, free-shipping amount, occasions list.
 
@@ -42,7 +44,8 @@ Do these once. Keep a notepad open: you'll copy several keys into a file in Part
    - Name: `kalp`. Choose a strong database password and save it somewhere safe.
    - Region: **South Asia (Mumbai)**.
 2. When the project is ready, open **SQL Editor → New query**. Open the file [supabase/schema.sql](supabase/schema.sql) from this project, copy everything, paste it in, and press **Run**. You should see "Success". This creates your tables, photo storage and sample products.
-   Then do the same with [supabase/002_stock.sql](supabase/002_stock.sql) (**New query**, paste, **Run**). This adds stock tracking. Already ran `schema.sql` earlier? Just run `002_stock.sql`. Both files are safe to run again.
+   Then do the same with [supabase/002_stock.sql](supabase/002_stock.sql) (**New query**, paste, **Run**). This adds stock tracking. Then do the same with [supabase/003_upi_qr.sql](supabase/003_upi_qr.sql), which adds "Pay by UPI QR" and the payment switches.
+   Already ran the earlier files? Just run the ones you haven't run yet, in order. All of them are safe to run again.
 3. Open **Project Settings → API Keys** and copy:
    - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
    - **Publishable key** → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (older dashboards call this the `anon` key)
@@ -157,6 +160,17 @@ Netlify counts usage in credits (300 free each month). At the time of writing:
 Go to `/admin` and log in with the email and password from Part 1.
 
 - **Orders**: new paid orders appear under **To pack**. Open one to see the items, the note, the buyer, and the recipient's address. When you send it, enter the courier and tracking number and press **Mark as shipped** (the customer is emailed). Later, press **Mark delivered**. **Unpaid / abandoned** lists checkouts where payment was never completed. You can ignore those.
+- **Payments** (switch options on and off, and set up UPI QR):
+  1. In your UPI app (PhonePe, GPay…), open **Receive money / My QR** and take a screenshot of your QR code.
+  2. In `/admin` → **Payments**, tap **Choose from gallery** and pick the screenshot. Check that your UPI ID (8838491590@ibl) and name are right.
+  3. Turn on **Pay by UPI QR** and tap **Save payment settings**. Customers now see it at checkout.
+  4. Use the **Razorpay** switch to turn Razorpay on or off. If both are off, customers can't check out, so keep at least one on.
+- **Checking UPI QR payments**:
+  1. When a customer pays by UPI QR and enters their UTR, you get an email: "New order … Payment pending – check bank". Their pieces are held for them.
+  2. Open the order from the email, or from **Orders → Check UPI payment** (it shows a count).
+  3. In your bank or UPI app, look for the exact amount and the 12-digit UTR shown on the order.
+  4. Found it? Tap **Mark as paid**. The order moves to **To pack**, and the customer gets their confirmation email only now.
+  5. Not there? Tap **Payment not received: cancel order**. The pieces go back into stock. Let the customer know on WhatsApp.
 - **Cancelling**: "Cancel order" only changes the status. Refund the money yourself in Razorpay → **Transactions → Payments → Refund**.
 - **Products** (works well on your phone):
   - **+ Add product**: add photos, name, category, price, stock quantity and description, then tap **Publish** (shows in the shop) or **Save draft** (hidden until you're ready). A published product can be hidden again with **Unpublish**.

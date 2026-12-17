@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin";
 import { CATALOG_TAG } from "@/lib/catalog";
 import { sendShippedEmail } from "@/lib/email";
+import { markUpiOrderPaid, rejectUpiPayment } from "@/lib/orders";
 import { secretClient, sessionClient } from "@/lib/supabase/clients";
 import { allCategories, type Order } from "@/lib/types";
 
@@ -269,4 +270,69 @@ export async function setOrderStatus(id: string, status: "delivered" | "cancelle
     updateTag(CATALOG_TAG);
   }
   refresh();
+}
+
+// ---------------------------------------------------------------------------
+// UPI QR payments
+// ---------------------------------------------------------------------------
+
+/** You found the money in your bank: mark the order paid and email the customer. */
+export async function confirmUpiPayment(id: string) {
+  await requireAdmin();
+  await markUpiOrderPaid(z.uuid().parse(id));
+  refresh();
+}
+
+/** The money never arrived: cancel the order and put its pieces back in stock. */
+export async function rejectUpi(id: string) {
+  await requireAdmin();
+  await rejectUpiPayment(z.uuid().parse(id));
+  refresh();
+}
+
+// ---------------------------------------------------------------------------
+// Payment settings
+// ---------------------------------------------------------------------------
+
+const settingsSchema = z.object({
+  razorpay_enabled: z.literal("on").optional(),
+  upi_enabled: z.literal("on").optional(),
+  upi_id: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/, "Please enter a valid UPI ID, like 8838491590@ibl"),
+  upi_payee_name: z.string().trim().min(1, "Please enter the name shown to customers").max(60),
+  upi_qr_image: z.union([z.url(), z.literal("")]),
+});
+
+export async function saveSettings(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = settingsSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const v = parsed.data;
+  if (v.upi_enabled === "on" && !v.upi_qr_image) {
+    return { error: "Please upload your UPI QR image before turning on “Pay by UPI QR”." };
+  }
+
+  const { error } = await secretClient()
+    .from("shop_settings")
+    .upsert({
+      id: 1,
+      razorpay_enabled: v.razorpay_enabled === "on",
+      upi_enabled: v.upi_enabled === "on",
+      upi_id: v.upi_id,
+      upi_payee_name: v.upi_payee_name,
+      upi_qr_image: v.upi_qr_image || null,
+      updated_at: new Date().toISOString(),
+    });
+  if (error) {
+    return {
+      error: error.code === "42P01" || error.code === "PGRST205"
+        ? "Run supabase/003_upi_qr.sql in Supabase first (see README)."
+        : error.message,
+    };
+  }
+  updateTag(CATALOG_TAG);
+  const off = v.razorpay_enabled !== "on" && v.upi_enabled !== "on";
+  return { ok: off ? "Saved. Both payment options are off, so customers can't check out." : "Saved." };
 }
