@@ -2,7 +2,7 @@
 
 Kalp is a minimalist jewellery and gifting brand for the moments that matter. Choose a delicate piece of jewellery, a handwritten letter, a bouquet of flowers, or all three together, and add your own note for someone you love. We pack every order with care and deliver across India.
 
-This folder is the Kalp online store. It's built with Next.js and Tailwind CSS, stores data in Supabase, takes payments through Razorpay, sends emails with Resend, and goes online through Vercel.
+This folder is the Kalp online store. It's built with Next.js and Tailwind CSS, stores data in Supabase, takes payments through Razorpay, sends emails with Resend, and goes online through Netlify (free plan).
 
 ---
 
@@ -34,7 +34,7 @@ This folder is the Kalp online store. It's built with Next.js and Tailwind CSS, 
 
 Do these once. Keep a notepad open: you'll copy several keys into a file in Part 2.
 
-> ⚠️ Keys marked **SECRET** must never be shared, posted, or sent in chat. They only go in `.env.local` on your laptop and in Vercel's settings.
+> ⚠️ Keys marked **SECRET** must never be shared, posted, or sent in chat. They only go in `.env.local` on your laptop and in Netlify's settings.
 
 ### 1. Supabase (database, photos and admin login)
 
@@ -56,7 +56,7 @@ Do these once. Keep a notepad open: you'll copy several keys into a file in Part
 2. Open **API Keys → Create API Key**, name it `kalp`, choose "Sending access", and copy it → `RESEND_API_KEY` (**SECRET**).
 
 > 📧 **Important:** until you own a domain (like `kalpstudioo.in`) and verify it in Resend, Resend will only deliver emails to **your own Resend email address**. So new-order emails to you will work, but **customer confirmation emails won't reach customers yet**.
-> When you buy a domain (about ₹800–1,000 a year): in Resend, open **Domains → Add domain**, add the DNS records it shows, then set `EMAIL_FROM` to something like `Kalp Studioo <orders@kalpstudioo.in>`. You can connect the same domain to Vercel so your site lives at that address too.
+> When you buy a domain (about ₹800–1,000 a year): in Resend, open **Domains → Add domain**, add the DNS records it shows, then set `EMAIL_FROM` to something like `Kalp Studioo <orders@kalpstudioo.in>`. You can connect the same domain to Netlify so your site lives at that address too.
 
 ### 3. Razorpay (payments)
 
@@ -68,14 +68,14 @@ Do these once. Keep a notepad open: you'll copy several keys into a file in Part
 4. To go live, Razorpay needs KYC (PAN, bank account, address proof) and checks your website. Give them your site address and these pages:
    - `/terms`, `/privacy-policy`, `/returns` (refunds and cancellations), `/shipping-policy`, `/contact`
 
-   After approval, switch to **Live Mode**, generate **Live** keys, and replace the test keys in Vercel (Part 3, step 7).
+   After approval, switch to **Live Mode**, generate **Live** keys, and replace the test keys in Netlify (Part 3, step 7).
 
-### 4. GitHub and Vercel (putting the site online)
+### 4. GitHub and Netlify (putting the site online)
 
 1. Your code is on GitHub: <https://github.com/Nikitha-git26/Kalp>.
-2. Go to <https://vercel.com> and **Sign up with GitHub** using the same GitHub account.
+2. Go to <https://app.netlify.com/signup> and choose **Sign up with GitHub**, using the same GitHub account. Pick the **Free** plan. No card is needed.
 
-> 💡 Vercel's free **Hobby** plan is meant for personal, non-commercial projects. A shop that takes payments counts as commercial, so Vercel asks you to use the **Pro** plan (about $20 a month) once you start selling. You can build and test on Hobby first.
+> 💡 **About Netlify's free plan:** you get **300 credits a month**. It's a hard limit: if the credits run out, **your site is paused until the next month starts**. A small shop normally stays well inside it. See [Staying within Netlify's free credits](#staying-within-netlifys-free-credits) below.
 
 ---
 
@@ -111,24 +111,44 @@ After paying, you should see the thank-you page. The order then appears in `/adm
 
 ---
 
-## Part 3: Put the site online (Vercel)
+## Part 3: Put the site online (Netlify)
 
-1. In Vercel, click **Add New… → Project**, find **Kalp** in your GitHub list, and click **Import**.
-2. Before deploying, open **Environment Variables** and add every line from your `.env.local`, one by one (name on the left, value on the right). For now, set `NEXT_PUBLIC_SITE_URL` to `https://kalp.vercel.app` (you'll correct it in step 4 if Vercel gives a different address).
-3. Click **Deploy** and wait for it to finish (2–3 minutes).
-4. Vercel shows your address, for example `https://kalp-xyz.vercel.app`. If it differs from what you entered, go to **Settings → Environment Variables**, fix `NEXT_PUBLIC_SITE_URL`, then **Deployments → ⋯ → Redeploy**.
-   - Tip: in **Settings → Domains** you can often change it to a nicer free name like `kalpstudioo.vercel.app`.
-5. **Set up the Razorpay webhook** (this confirms orders even if a customer closes the page right after paying):
+1. In Netlify, click **Add new project → Import an existing project → GitHub**. Allow Netlify to see your repositories, then pick **Kalp**.
+2. Netlify reads the settings from the project's `netlify.toml` file, so leave the build settings as they are.
+3. Click **Add environment variables → Import from a .env file**, and paste the whole contents of your `.env.local`. For now, set `NEXT_PUBLIC_SITE_URL` to `https://kalpstudioo.netlify.app` (step 5 makes this your address).
+4. Click **Deploy** and wait for it to finish (3–5 minutes).
+5. Give the site a nice free address: **Project configuration → General → Change project name** → type `kalpstudioo` → Save. Your shop is now at `https://kalpstudioo.netlify.app`.
+   - If that name is taken, choose another, then update `NEXT_PUBLIC_SITE_URL` under **Project configuration → Environment variables** and redeploy (**Deploys → Trigger deploy → Deploy project**).
+6. **Set up the Razorpay webhook** (this confirms orders even if a customer closes the page right after paying):
    - Razorpay → **Account & Settings → Webhooks → Add New Webhook**
-   - Webhook URL: `https://YOUR-SITE.vercel.app/api/razorpay/webhook`
-   - Secret: make up a long random password, and paste the same text into Vercel as `RAZORPAY_WEBHOOK_SECRET`
+   - Webhook URL: `https://kalpstudioo.netlify.app/api/razorpay/webhook`
+   - Secret: make up a long random password, and add the same text in Netlify as the environment variable `RAZORPAY_WEBHOOK_SECRET`
    - Active events: tick **payment.captured** and **order.paid**
-   - Save, then **Redeploy** in Vercel so it picks up the new secret.
+   - Save, then redeploy in Netlify (**Deploys → Trigger deploy → Deploy project**) so it picks up the new secret.
    - Do this once in Test Mode and again in Live Mode, because each mode has its own webhooks.
-6. In Supabase → **Authentication → URL Configuration**, set **Site URL** to your Vercel address.
-7. Make a test order on the live site with test keys. When everything works, switch Vercel's Razorpay keys to **Live** keys, add a Live-mode webhook, and redeploy.
+7. In Supabase → **Authentication → URL Configuration**, set **Site URL** to `https://kalpstudioo.netlify.app`.
+8. Make a test order on the live site with test keys. When everything works, change the Razorpay keys in Netlify to your **Live** keys, add a Live-mode webhook, and redeploy.
 
 From now on, every change pushed to GitHub's `main` branch goes online automatically.
+
+### Staying within Netlify's free credits
+
+Netlify counts usage in credits (300 free each month). At the time of writing:
+
+| What | Cost |
+| --- | --- |
+| Each time a code update goes live (a "production deploy") | 15 credits |
+| Every 1 GB of pages and photos sent to visitors | 20 credits |
+| Every 10,000 page visits and requests | 2 credits |
+| Server work (checkout, admin, pages being refreshed) | 10 credits per GB-hour, which is very little for a small shop |
+
+**Tips**
+- **Admin changes are free.** Adding products, photos, prices, stock and orders never uses deploy credits. Only code updates do.
+- **Bundle code updates together** so they go live in one deploy rather than many.
+- **Check your usage** in Netlify under **Team settings → Usage & billing**, and turn on usage email alerts there.
+- If the shop grows beyond the free plan, Netlify's **Personal** plan is $9 a month for 1,000 credits.
+
+> Supabase's free plan **pauses a project after about a week with no activity**. A shop with regular visitors stays awake. If yours is paused, open the Supabase dashboard and press **Restore project**.
 
 ---
 
@@ -163,3 +183,4 @@ Changes show on the shop right away.
 - `app/admin`: admin UI. `proxy.ts` refreshes the Supabase session. Access is limited to `ADMIN_EMAIL`.
 - Row level security: the public key can only read active products, combos and PIN codes. Orders and all writes use the secret key on the server.
 - Commands: `npm run dev`, `npm run build`, `npm run lint`
+- Hosting: Netlify with its OpenNext-based Next.js adapter (zero-config; `netlify.toml` pins the build command and Node 22). `netlify build --offline` currently fails on Windows only (a path bug in the edge-function bundler) but succeeds on Linux, which is what Netlify uses.
