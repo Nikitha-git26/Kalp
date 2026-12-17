@@ -7,7 +7,7 @@ import { cart } from "@/lib/cart-store";
 import { formatINR } from "@/lib/pricing";
 import { upiPayLink, UTR_PATTERN, type ShopSettings } from "@/lib/types";
 
-/** Shows the shop's UPI QR and UPI ID, then collects the customer's 12-digit UTR. */
+/** Shows the shop's UPI QR (never the UPI ID as text), then collects the customer's 12-digit UTR. */
 export function UpiPayPanel({
   orderId,
   orderCode,
@@ -21,7 +21,6 @@ export function UpiPayPanel({
 }) {
   const router = useRouter();
   const [utr, setUtr] = useState("");
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -62,32 +61,16 @@ export function UpiPayPanel({
             <Image src={settings.upi_qr_image} alt="Kalp UPI QR code" fill sizes="256px" className="object-contain" />
           </div>
           <p className="mt-2 text-center text-xs text-muted">Scan with any UPI app (GPay, PhonePe, Paytm…)</p>
+          <p className="mt-1 text-center text-xs text-muted">
+            On your phone? Take a screenshot and scan it from your gallery in any UPI app.
+          </p>
         </div>
       )}
 
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3 ring-1 ring-line">
-          <div>
-            <p className="label mb-0">UPI ID</p>
-            <p className="font-medium">{settings.upi_id}</p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-outline px-4 py-2"
-            onClick={async () => {
-              await navigator.clipboard?.writeText(settings.upi_id).catch(() => {});
-              setCopied(true);
-            }}
-          >
-            {copied ? "Copied ✓" : "Copy"}
-          </button>
-        </div>
-        {/* On a phone you can't scan your own screen, so this opens the UPI app directly. */}
-        <a href={upiPayLink(settings, amount, orderCode)} className="btn btn-primary w-full">
-          Pay {formatINR(amount)} with a UPI app
-        </a>
-        <p className="text-center text-xs text-muted">On a phone? Tap the button above. On a computer, scan the QR with your phone.</p>
-      </div>
+      {/* Opens the customer's UPI app directly. The UPI ID is never shown as text. */}
+      <a href={upiPayLink(settings, amount, orderCode)} className="btn btn-primary w-full">
+        Pay {formatINR(amount)} with a UPI app
+      </a>
 
       <form onSubmit={submit} className="space-y-3 border-t border-line pt-5">
         <label htmlFor="utr" className="block">

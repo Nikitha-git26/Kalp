@@ -247,7 +247,7 @@ export function CheckoutForm({
                   <span className="text-xs text-muted">
                     {m === "razorpay"
                       ? "Secure payment through Razorpay. Your order is confirmed straight away."
-                      : "Scan our QR code or use our UPI ID in any UPI app, then enter your 12-digit transaction ID (UTR). We confirm your order once we've checked the payment."}
+                      : "Scan our QR code with any UPI app, then enter your 12-digit transaction ID (UTR). We confirm your order once we've checked the payment."}
                   </span>
                 </span>
               </label>
