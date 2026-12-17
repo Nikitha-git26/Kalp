@@ -1,6 +1,7 @@
 -- Kalp database setup.
 -- Paste this whole file into Supabase -> SQL Editor -> New query, then press "Run".
 -- It is safe to run more than once: existing tables and sample data are left alone.
+-- Afterwards, also run 002_stock.sql.
 
 -- ---------------------------------------------------------------------------
 -- Products: jewellery, the handwritten letter and flower bouquets
