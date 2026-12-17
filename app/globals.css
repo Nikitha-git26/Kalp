@@ -121,7 +121,7 @@ body {
   & li {
     margin-bottom: 0.35rem;
   }
-  & a {
+  & a:not(.btn) {
     color: var(--color-rose);
     text-decoration: underline;
   }
